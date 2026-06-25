@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Characters of Middle-earth</title>
+<meta name="description" content="An interactive 3D web of Lord of the Rings characters and the threads that bind them." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --cream: #fdf8ec; --cream-90: rgba(253,248,236,.92); --parchment: #f2ead7;
+    --border: #e0d3ae; --border-soft: #e8ddbd;
+    --ink: #3b3122; --ink-deep: #3f3414; --ink-soft: #5c5238;
+    --muted: #8a7a55; --gold: #c2912e; --gold-deep: #9a6f12; --gold-dark: #6b4d0a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+  body { background: var(--parchment); color: var(--ink);
+         font-family: 'EB Garamond', Georgia, serif; }
+  .font-display { font-family: 'Cinzel', Georgia, serif; }
+  button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .hidden { display: none !important; }
+
+  #scene { position: absolute; inset: 0; }
+
+  /* ---------- header ---------- */
+  .header { position: absolute; top: 0; left: 0; right: 0; z-index: 15;
+            display: flex; justify-content: space-between; align-items: flex-start;
+            gap: 12px; padding: 12px; pointer-events: none; }
+  .title-card { pointer-events: auto; background: var(--cream-90);
+                border: 1px solid #e3d7b8; border-radius: 16px;
+                padding: 10px 14px; box-shadow: 0 1px 4px rgba(90,74,34,.14); }
+  .eyebrow { font-style: italic; font-size: 12px; color: var(--muted); margin: 0 0 4px; line-height: 1; }
+  h1 { font-family: 'Cinzel', Georgia, serif; font-weight: 600; margin: 0;
+       font-size: 16px; letter-spacing: .14em; color: #5a4a22; line-height: 1.25; }
+  .hint { display: none; font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+  .pill { pointer-events: auto; font-family: 'Cinzel', Georgia, serif; font-size: 12px;
+          letter-spacing: .14em; min-height: 44px; padding: 0 18px; border-radius: 999px;
+          border: 1px solid #d8c79c; background: rgba(253,248,236,.95); color: #7a5e1e;
+          box-shadow: 0 1px 3px rgba(90,74,34,.12); transition: background .15s, transform .1s; }
+  .pill:hover { background: #f6eed6; }
+  .pill:active { transform: scale(.98); }
+
+  /* ---------- index ---------- */
+  #index { position: absolute; z-index: 30; background: rgba(253,248,236,.98);
+           border: 1px solid var(--border); box-shadow: 0 -4px 24px rgba(90,74,34,.18);
+           overflow-y: auto; left: 0; right: 0; bottom: 0; max-height: 62vh;
+           border-radius: 24px 24px 0 0; }
+  .grabber-row { position: sticky; top: 0; background: var(--cream); padding: 10px 0 4px;
+                 display: flex; justify-content: center; border-radius: 24px 24px 0 0; }
+  .grabber { width: 40px; height: 6px; border-radius: 999px; background: #d8c79c; }
+  .group-block { padding: 12px 20px 6px; }
+  .group-title { font-family: 'Cinzel', Georgia, serif; font-size: 11px;
+                 letter-spacing: .2em; margin: 0 0 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { font-size: 15px; min-height: 36px; padding: 6px 14px; border-radius: 999px;
+          background: #faf3e0; border: 1px solid #e6dab8; color: var(--ink-soft);
+          transition: color .15s, background .15s; }
+  .chip:hover { color: #2f2818; }
+  .chip.active { background: #f3e6c2; border-color: var(--gold); color: #6b521a; font-weight: 500; }
+
+  /* ---------- legend ---------- */
+  #legendWrap { position: absolute; bottom: 12px; left: 12px; z-index: 10; }
+  #legendBody { margin-top: 8px; background: rgba(253,248,236,.95); border: 1px solid var(--border);
+                border-radius: 16px; box-shadow: 0 1px 4px rgba(90,74,34,.12); padding: 12px 16px; }
+  .legend-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+  .legend-swatch { display: inline-block; width: 20px; height: 3px; border-radius: 999px; }
+  .legend-label { font-size: 13.5px; color: var(--ink-soft); }
+
+  /* ---------- whisper ---------- */
+  #whisper { position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%);
+             z-index: 5; pointer-events: none; font-family: 'Cinzel', Georgia, serif;
+             font-size: 14px; letter-spacing: .22em; color: #7a5e1e;
+             background: rgba(253,248,236,.9); border: 1px solid var(--border);
+             border-radius: 999px; padding: 7px 18px; box-shadow: 0 1px 3px rgba(90,74,34,.12); }
+  @media (hover: none) { #whisper { display: none !important; } }
+
+  /* ---------- detail panel ---------- */
+  #panel { position: absolute; z-index: 20; background: rgba(253,248,236,.98);
+           border: 1px solid var(--border); box-shadow: 0 -6px 28px rgba(90,74,34,.2);
+           overflow-y: auto; left: 0; right: 0; bottom: 0; max-height: 52vh;
+           border-radius: 24px 24px 0 0; }
+  #panelBar { height: 4px; }
+  .panel-inner { padding: 16px 20px 20px; }
+  .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .panel-group { font-family: 'Cinzel', Georgia, serif; font-size: 10px;
+                 letter-spacing: .22em; margin: 0 0 4px; }
+  .panel-name { font-family: 'Cinzel', Georgia, serif; font-size: 20px; font-weight: 600;
+                color: var(--ink-deep); margin: 0; line-height: 1.2; }
+  .panel-title { font-style: italic; font-size: 14px; color: var(--muted); margin: 2px 0 0; }
+  .close-btn { flex-shrink: 0; width: 40px; height: 40px; border-radius: 999px;
+               border: 1px solid var(--border); background: #faf3e0; color: var(--muted);
+               font-size: 15px; line-height: 1; }
+  .close-btn:hover { color: var(--ink-deep); }
+  .panel-bio { font-size: 15.5px; line-height: 1.55; color: #4a4028; margin: 12px 0 0; }
+  .threads { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border-soft); }
+  .threads-title { font-family: 'Cinzel', Georgia, serif; font-size: 10px;
+                   letter-spacing: .22em; color: var(--muted); margin: 0 0 8px; }
+  .thread-list { list-style: none; margin: 0; padding: 0; }
+  .thread-list li { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; }
+  .thread-swatch { display: inline-block; width: 16px; height: 3px; border-radius: 999px;
+                   transform: translateY(-3px); flex-shrink: 0; }
+  .thread-text { font-size: 14.5px; line-height: 1.4; color: var(--ink-soft); }
+  .rel-link { color: var(--gold-deep); text-decoration: underline;
+              text-decoration-color: #d8c79c; text-underline-offset: 2px; padding: 2px 0; }
+  .rel-link:hover { color: var(--gold-dark); }
+
+  /* ---------- larger screens ---------- */
+  @media (min-width: 640px) {
+    .header { padding: 20px; }
+    .title-card { background: transparent; border: 0; box-shadow: none; padding: 0; }
+    .eyebrow { font-size: 13px; }
+    h1 { font-size: 24px; letter-spacing: .18em; }
+    .hint { display: block; }
+    #index { left: 20px; right: auto; top: 96px; bottom: 20px; max-height: none;
+             width: 240px; border-radius: 16px;
+             box-shadow: 0 4px 20px rgba(90,74,34,.16); }
+    .grabber-row { display: none; }
+    .chips { display: block; }
+    .chip { display: block; width: 100%; text-align: left; background: transparent;
+            border: 0; border-radius: 0; padding: 4px 0; min-height: 0; }
+    .chip.active { background: transparent; color: var(--gold-deep); }
+    #legendWrap { bottom: 20px; left: 20px; }
+    #panel { left: auto; right: 20px; bottom: auto; top: 96px; width: 340px;
+             max-height: calc(100vh - 130px); border-radius: 16px;
+             box-shadow: 0 4px 20px rgba(90,74,34,.16); }
+    #panelBar { border-radius: 16px 16px 0 0; }
+    .panel-name { font-size: 21px; }
+  }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-thumb { background: #d4c6a3; border-radius: 3px; }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <div id="scene"></div>
+
+  <header class="header">
+    <div class="title-card">
+      <p class="eyebrow">One web to bind them</p>
+      <h1>CHARACTERS OF MIDDLE-EARTH</h1>
+      <p class="hint">Drag to turn the wheel &middot; scroll to draw near &middot; tap a crest to read its tale</p>
+    </div>
+    <button id="indexBtn" class="pill">INDEX</button>
+  </header>
+
+  <span id="whisper" class="hidden"></span>
+
+  <nav id="index" class="hidden" aria-label="Character index">
+    <div class="grabber-row"><span class="grabber"></span></div>
+    <div id="indexGroups"></div>
+    <div style="height:16px"></div>
+  </nav>
+
+  <div id="legendWrap">
+    <button id="legendBtn" class="pill" style="min-height:40px;font-size:11px;">THE THREADS</button>
+    <div id="legendBody" class="hidden"></div>
+  </div>
+
+  <section id="panel" class="hidden" aria-live="polite">
+    <div class="grabber-row"><span class="grabber"></span></div>
+    <div id="panelBar"></div>
+    <div class="panel-inner" id="panelContent"></div>
+  </section>
+
+  <noscript><p style="padding:2rem;font-size:1.1rem;">This page needs JavaScript to render the 3D character web.</p></noscript>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+const GROUPS = {
+  ring:    { name: "The One Ring",   color: "#c2912e" },
+  hobbits: { name: "Hobbits",        color: "#6da14d" },
+  wizards: { name: "The Istari",     color: "#8d86bd" },
+  gondor:  { name: "Men of Gondor",  color: "#5b8bbd" },
+  rohan:   { name: "Men of Rohan",   color: "#c98f3d" },
+  elves:   { name: "Elves",          color: "#36a08c" },
+  dwarves: { name: "Dwarves",        color: "#bf7344" },
+  mordor:  { name: "Servants of Shadow", color: "#c4604f" },
+  wild:    { name: "The Wild",       color: "#4f9c6b" },
+};
+
+const CHARACTERS = [
+  // ----- the hub -----
+  { id: "ring", name: "The One Ring", short: "The One Ring", title: "Isildur's Bane · The Precious",
+    group: "ring",
+    bio: "Forged by Sauron in the fires of Orodruin to rule all other Rings of Power. It lengthens life, devours minds, and forever tries to crawl back to its master's hand. Every thread of the story leads back to this small circle of gold." },
+
+  // ----- hobbits -----
+  { id: "frodo", name: "Frodo Baggins", short: "Frodo", title: "The Ring-bearer", group: "hobbits",
+    bio: "A quiet gentlehobbit of Bag End who inherits the Ring from Bilbo and volunteers to carry it into Mordor. He succeeds at the cost of wounds that never fully heal, and sails West at the end." },
+  { id: "sam", name: "Samwise Gamgee", short: "Samwise", title: "Frodo's Gardener", group: "hobbits",
+    bio: "Frodo's gardener and the steadiest heart in the story. He carries Frodo up Mount Doom when the Ring becomes too heavy, briefly bears the Ring himself, and returns home to become Mayor of the Shire." },
+  { id: "merry", name: "Meriadoc Brandybuck", short: "Merry", title: "Esquire of Rohan", group: "hobbits",
+    bio: "A Brandybuck with more sense than he lets on. He swears service to King Théoden and helps Éowyn bring down the Witch-king on the Pelennor Fields." },
+  { id: "pippin", name: "Peregrin Took", short: "Pippin", title: "Guard of the Citadel", group: "hobbits",
+    bio: "The youngest of the four travellers, a Took whose curiosity causes trouble at Moria and Orthanc — and whose loyalty saves Faramir from the pyre in Minas Tirith." },
+  { id: "bilbo", name: "Bilbo Baggins", short: "Bilbo", title: "Finder of the Ring", group: "hobbits",
+    bio: "The burglar of the Lonely Mountain adventure, who found the Ring in Gollum's cave and — uniquely — gave it up of his own free will. Author of the Red Book and Frodo's beloved uncle." },
+
+  // ----- wizards -----
+  { id: "gandalf", name: "Gandalf", short: "Gandalf", title: "The Grey · The White", group: "wizards",
+    bio: "Wandering wizard, kindler of hearts, and the chief architect of Sauron's downfall. He falls fighting the Balrog in Moria and is sent back as Gandalf the White to finish the task." },
+  { id: "saruman", name: "Saruman", short: "Saruman", title: "The White, fallen", group: "wizards",
+    bio: "Head of the Istari and of the White Council, corrupted by his study of the Enemy and his use of the palantír. From Isengard he wages his own war for the Ring and ends a beggar in the Shire." },
+  { id: "radagast", name: "Radagast", short: "Radagast", title: "The Brown", group: "wizards",
+    bio: "The wizard of birds and beasts who dwells at Rhosgobel. Unwittingly used by Saruman to lure Gandalf to Orthanc, he also sends the Eagle that rescues him." },
+
+  // ----- gondor -----
+  { id: "aragorn", name: "Aragorn", short: "Aragorn", title: "Strider · King Elessar", group: "gondor",
+    bio: "Heir of Isildur, raised in Rivendell and hardened as a Ranger of the North. He leads the hunt across Rohan, walks the Paths of the Dead, and is crowned King of the Reunited Kingdom." },
+  { id: "boromir", name: "Boromir", short: "Boromir", title: "Captain of Gondor", group: "gondor",
+    bio: "Eldest son of Denethor and Gondor's proudest captain. The Ring breaks his resolve at Amon Hen, but he redeems himself defending Merry and Pippin to his last breath." },
+  { id: "faramir", name: "Faramir", short: "Faramir", title: "Steward of Gondor", group: "gondor",
+    bio: "Boromir's younger brother, a captain who loves lore more than war. He lets the Ring pass when it is within his grasp, and after the war weds Éowyn of Rohan." },
+  { id: "denethor", name: "Denethor II", short: "Denethor", title: "Last Ruling Steward", group: "gondor",
+    bio: "The proud Steward of Minas Tirith, worn down by grief and by what Sauron lets him see in the palantír. He despairs at the siege and perishes on a pyre of his own making." },
+
+  // ----- rohan -----
+  { id: "theoden", name: "Théoden", short: "Théoden", title: "King of Rohan", group: "rohan",
+    bio: "King of the Mark, withered by Gríma's whispers until Gandalf rouses him. Renewed, he leads the charge at Helm's Deep and falls gloriously on the Pelennor Fields." },
+  { id: "eowyn", name: "Éowyn", short: "Éowyn", title: "Shieldmaiden of Rohan", group: "rohan",
+    bio: "Théoden's niece, who rides to war in secret as Dernhelm. No living man may hinder the Witch-king — but she is no man, and slays him with Merry's help." },
+  { id: "eomer", name: "Éomer", short: "Éomer", title: "Third Marshal · King", group: "rohan",
+    bio: "Éowyn's brother and Marshal of the Riddermark, banished by Wormtongue's counsel and restored by Gandalf. He succeeds Théoden as King of Rohan." },
+  { id: "grima", name: "Gríma Wormtongue", short: "Gríma", title: "Saruman's Agent", group: "rohan",
+    bio: "Counsellor to Théoden and secretly Saruman's creature, poisoning the king's mind for years. He follows his fallen master to the bitter end — and beyond it." },
+
+  // ----- elves -----
+  { id: "legolas", name: "Legolas", short: "Legolas", title: "Prince of Mirkwood", group: "elves",
+    bio: "Son of Thranduil of the Woodland Realm and the Fellowship's archer. His unlikely friendship with Gimli the Dwarf outlasts the war itself." },
+  { id: "elrond", name: "Elrond", short: "Elrond", title: "Lord of Rivendell", group: "elves",
+    bio: "Half-elven master of Imladris, keeper of Vilya and of six thousand years of memory. He convenes the Council that forms the Fellowship — and gives his daughter to a mortal king." },
+  { id: "arwen", name: "Arwen Undómiel", short: "Arwen", title: "Evenstar of her People", group: "elves",
+    bio: "Daughter of Elrond, in whom the likeness of Lúthien returns. She forsakes the immortality of the Eldar to become Aragorn's queen." },
+  { id: "galadriel", name: "Galadriel", short: "Galadriel", title: "Lady of Lothlórien", group: "elves",
+    bio: "Eldest and mightiest of the Elves remaining in Middle-earth, bearer of Nenya. She refuses the Ring when Frodo offers it freely, and so passes her own test." },
+  { id: "celeborn", name: "Celeborn", short: "Celeborn", title: "Lord of Lothlórien", group: "elves",
+    bio: "Lord of the Golden Wood beside Galadriel, accounted the wisest of the Elves of Middle-earth. He leads the assault that throws down Dol Guldur." },
+  { id: "haldir", name: "Haldir", short: "Haldir", title: "Marchwarden of Lórien", group: "elves",
+    bio: "Warden of Lothlórien's northern borders who guides the Fellowship blindfolded through the Golden Wood to Caras Galadhon." },
+
+  // ----- dwarves -----
+  { id: "gimli", name: "Gimli", short: "Gimli", title: "Lockbearer · Elf-friend", group: "dwarves",
+    bio: "Son of Glóin and the Fellowship's axe. He becomes the only Dwarf ever granted a lock of Galadriel's hair, and Legolas's fast friend — counting kills with him from Helm's Deep onward." },
+  { id: "gloin", name: "Glóin", short: "Glóin", title: "Of Thorin's Company", group: "dwarves",
+    bio: "Veteran of the quest of Erebor, who comes to the Council of Elrond as envoy of the Lonely Mountain — with his son Gimli at his side." },
+
+  // ----- mordor -----
+  { id: "sauron", name: "Sauron", short: "Sauron", title: "The Dark Lord", group: "mordor",
+    bio: "Maia of Morgoth, forger of the One Ring, the lidless Eye in Barad-dûr. Most of his native power lives in the Ring — which is why its unmaking unmakes him." },
+  { id: "witchking", name: "The Witch-king", short: "Witch-king", title: "Lord of the Nazgûl", group: "mordor",
+    bio: "Greatest of the nine Ringwraiths, once a king of Men snared by a Ring of Power. He breaks the gates of Minas Tirith and meets his prophesied end at Éowyn's hand." },
+  { id: "shelob", name: "Shelob", short: "Shelob", title: "Last Child of Ungoliant", group: "mordor",
+    bio: "An ancient spider-horror nesting in the pass of Cirith Ungol, older than Sauron's tower. Gollum leads the hobbits into her lair; Sam drives her off with Sting and the starglass." },
+
+  // ----- between worlds -----
+  { id: "gollum", name: "Gollum", short: "Gollum", title: "Sméagol · Slave of the Ring", group: "mordor",
+    bio: "Once a river-hobbit named Sméagol, hollowed out by five centuries with the Precious. He guides Frodo to Mordor, betrays him to Shelob, and — at the very Crack of Doom — destroys the Ring in spite of himself." },
+
+  // ----- the wild -----
+  { id: "treebeard", name: "Treebeard", short: "Treebeard", title: "Eldest of the Ents", group: "wild",
+    bio: "Fangorn himself, oldest living thing that walks beneath the Sun. Roused by Merry and Pippin, he marches the Ents on Isengard and drowns Saruman's machinery." },
+  { id: "bombadil", name: "Tom Bombadil", short: "Tom Bombadil", title: "Master of Wood, Water & Hill", group: "wild",
+    bio: "A merry enigma older than the rivers, on whom the Ring has no power at all. He rescues the hobbits from Old Man Willow and from the Barrow-wights." },
+];
+
+/* type: ring | bond | kin | foe | counsel */
+const EDGES = [
+  { a: "ring", b: "sauron",   type: "ring",    label: "Forged it and is bound to it" },
+  { a: "ring", b: "frodo",    type: "ring",    label: "Bears it to Mount Doom" },
+  { a: "ring", b: "bilbo",    type: "ring",    label: "Found it under the Misty Mountains" },
+  { a: "ring", b: "gollum",   type: "ring",    label: "Enslaved by it for 500 years" },
+  { a: "ring", b: "boromir",  type: "ring",    label: "Tempted beyond his strength" },
+  { a: "ring", b: "galadriel",type: "ring",    label: "Refused it when freely offered" },
+
+  { a: "frodo", b: "sam",     type: "bond",    label: "Master and devoted companion" },
+  { a: "frodo", b: "gandalf", type: "counsel", label: "Guided by the wizard" },
+  { a: "merry", b: "pippin",  type: "bond",    label: "Inseparable cousins" },
+  { a: "bilbo", b: "frodo",   type: "kin",     label: "Uncle and adopted heir" },
+  { a: "bilbo", b: "gandalf", type: "bond",    label: "Old comrades of the Erebor quest" },
+  { a: "frodo", b: "gollum",  type: "foe",     label: "Guide, pity, and betrayal" },
+  { a: "sam", b: "gollum",    type: "foe",     label: "Mistrust at every step" },
+  { a: "bombadil", b: "frodo",type: "bond",    label: "Rescued from Willow and wight" },
+
+  { a: "aragorn", b: "legolas", type: "bond",  label: "Companions of the hunt" },
+  { a: "legolas", b: "gimli",   type: "bond",  label: "Elf and Dwarf, fast friends" },
+  { a: "aragorn", b: "gimli",   type: "bond",  label: "The Three Hunters" },
+  { a: "aragorn", b: "boromir", type: "bond",  label: "Rival captains, reconciled" },
+  { a: "gandalf", b: "aragorn", type: "counsel", label: "Long alliance of wizard and heir" },
+  { a: "aragorn", b: "arwen",   type: "kin",   label: "Betrothed; king and queen" },
+  { a: "elrond", b: "arwen",    type: "kin",   label: "Father and daughter" },
+  { a: "elrond", b: "aragorn",  type: "counsel", label: "Fostered him as Estel" },
+  { a: "galadriel", b: "celeborn", type: "kin", label: "Lady and Lord of Lórien" },
+  { a: "galadriel", b: "arwen", type: "kin",   label: "Grandmother and granddaughter" },
+  { a: "galadriel", b: "gimli", type: "bond",  label: "Three strands of golden hair" },
+  { a: "haldir", b: "galadriel", type: "counsel", label: "Marchwarden of her borders" },
+  { a: "galadriel", b: "gandalf", type: "counsel", label: "The White Council" },
+  { a: "elrond", b: "gandalf",  type: "counsel", label: "The White Council" },
+  { a: "gloin", b: "gimli",     type: "kin",   label: "Father and son" },
+
+  { a: "boromir", b: "denethor", type: "kin",  label: "Favoured firstborn son" },
+  { a: "faramir", b: "denethor", type: "kin",  label: "Unfavoured younger son" },
+  { a: "boromir", b: "faramir",  type: "kin",  label: "Devoted brothers" },
+  { a: "boromir", b: "merry",    type: "bond", label: "Died defending the hobbits" },
+  { a: "boromir", b: "pippin",   type: "bond", label: "Died defending the hobbits" },
+  { a: "faramir", b: "eowyn",    type: "kin",  label: "Healed together; later wed" },
+  { a: "pippin", b: "denethor",  type: "counsel", label: "Sworn to the Steward's service" },
+  { a: "pippin", b: "faramir",   type: "bond", label: "Saved him from the pyre" },
+
+  { a: "theoden", b: "eowyn",   type: "kin",   label: "Uncle; a father to her" },
+  { a: "theoden", b: "eomer",   type: "kin",   label: "Uncle and heir" },
+  { a: "eowyn", b: "eomer",     type: "kin",   label: "Sister and brother" },
+  { a: "merry", b: "theoden",   type: "bond",  label: "Sworn esquire of the King" },
+  { a: "merry", b: "eowyn",     type: "bond",  label: "Rode hidden to war together" },
+  { a: "gandalf", b: "theoden", type: "counsel", label: "Freed him from Saruman's spell" },
+  { a: "grima", b: "theoden",   type: "foe",   label: "Poisoned the King's mind" },
+  { a: "grima", b: "saruman",   type: "counsel", label: "Spy and wretched servant" },
+
+  { a: "gandalf", b: "saruman", type: "foe",   label: "Brother wizards, sundered" },
+  { a: "saruman", b: "sauron",  type: "foe",   label: "Rival who would supplant him" },
+  { a: "radagast", b: "gandalf", type: "bond", label: "Fellow Istar; sent the Eagle" },
+  { a: "radagast", b: "saruman", type: "counsel", label: "Unwitting messenger" },
+  { a: "sauron", b: "witchking", type: "counsel", label: "Chief servant among the Nine" },
+  { a: "witchking", b: "eowyn",  type: "foe",  label: "Slain by no living man" },
+  { a: "witchking", b: "merry",  type: "foe",  label: "The barrow-blade's bite" },
+  { a: "witchking", b: "frodo",  type: "foe",  label: "The knife at Weathertop" },
+  { a: "gollum", b: "shelob",    type: "counsel", label: "Brings her food; calls her Her Ladyship" },
+  { a: "shelob", b: "sam",       type: "foe",  label: "Driven off by Sting and starglass" },
+  { a: "sauron", b: "denethor",  type: "foe",  label: "Broke his mind through the palantír" },
+
+  { a: "treebeard", b: "merry",   type: "bond", label: "Roused to war by the hobbits" },
+  { a: "treebeard", b: "pippin",  type: "bond", label: "Roused to war by the hobbits" },
+  { a: "treebeard", b: "saruman", type: "foe",  label: "Drowned Isengard in answer" },
+  { a: "treebeard", b: "gandalf", type: "counsel", label: "Old friends of slow speech" },
+];
+
+const EDGE_COLORS = {
+  ring:    "#b8862b",
+  bond:    "#4f8f3f",
+  kin:     "#4a6fb5",
+  foe:     "#c0503f",
+  counsel: "#8a6fb8",
+};
+const EDGE_NAMES = {
+  ring: "The Ring's pull", bond: "Fellowship & friendship", kin: "Blood & love",
+  foe: "Enmity", counsel: "Counsel & service",
+};
+
+/* ------------------------------------------------------------------ */
+/* LAYOUT — clusters arranged in a great wheel around the Ring         */
+/* ------------------------------------------------------------------ */
+
+const CLUSTERS = {
+  hobbits: { angle: 350, radius: 26, y: 5,   spread: 7.5 },
+  elves:   { angle: 50,  radius: 30, y: 10,  spread: 9 },
+  wizards: { angle: 105, radius: 24, y: 14,  spread: 6.5 },
+  dwarves: { angle: 150, radius: 25, y: 1,   spread: 5 },
+  rohan:   { angle: 200, radius: 27, y: -5,  spread: 7.5 },
+  gondor:  { angle: 255, radius: 27, y: -1,  spread: 7.5 },
+  mordor:  { angle: 310, radius: 28, y: -12, spread: 7.5 },
+  wild:    { angle: 25,  radius: 17, y: 19,  spread: 5.5 },
+};
+
+function computePositions() {
+  const pos = { ring: new THREE.Vector3(0, 0, 0) };
+  const byGroup = {};
+  for (const c of CHARACTERS) {
+    if (c.id === "ring") continue;
+    (byGroup[c.group] = byGroup[c.group] || []).push(c);
+  }
+  // Gollum orbits between the Ring and Mordor
+  pos.gollum = new THREE.Vector3(9, -5, 13);
+
+  for (const [group, members] of Object.entries(byGroup)) {
+    const meta = CLUSTERS[group];
+    if (!meta) continue;
+    const list = members.filter((m) => m.id !== "gollum");
+    const a0 = (meta.angle * Math.PI) / 180;
+    const cx = Math.cos(a0) * meta.radius;
+    const cz = Math.sin(a0) * meta.radius;
+    list.forEach((m, i) => {
+      if (list.length === 1) {
+        pos[m.id] = new THREE.Vector3(cx, meta.y, cz);
+        return;
+      }
+      const t = (i / list.length) * Math.PI * 2 + a0 * 1.7;
+      const r = meta.spread;
+      pos[m.id] = new THREE.Vector3(
+        cx + Math.cos(t) * r,
+        meta.y + Math.sin(t * 2.3 + i) * 2.6,
+        cz + Math.sin(t) * r
+      );
+    });
+  }
+  return pos;
+}
+
+/* ------------------------------------------------------------------ */
+/* PORTRAIT TEXTURES — hand-drawn heraldic crests on canvas            */
+/* ------------------------------------------------------------------ */
+
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, Math.max(0, (n >> 16) + amt));
+  const g = Math.min(255, Math.max(0, ((n >> 8) & 255) + amt));
+  const b = Math.min(255, Math.max(0, (n & 255) + amt));
+  return `rgb(${r},${g},${b})`;
+}
+
+function drawPortrait(char, color, selectedGlow = false) {
+  const W = 256, H = 332, cx = 128, cy = 116, R = 88;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const g = cv.getContext("2d");
+
+  // soft halo
+  const halo = g.createRadialGradient(cx, cy, R * 0.4, cx, cy, R * 1.32);
+  halo.addColorStop(0, color + "40");
+  halo.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = halo;
+  g.fillRect(0, 0, W, H);
+
+  // medallion field
+  const field = g.createRadialGradient(cx - 26, cy - 30, 8, cx, cy, R);
+  field.addColorStop(0, shade(color, 64));
+  field.addColorStop(0.55, color);
+  field.addColorStop(1, shade(color, -48));
+  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2);
+  g.fillStyle = field; g.fill();
+
+  // double border
+  g.lineWidth = 5;
+  g.strokeStyle = selectedGlow ? "#f3d27a" : "#fdf8ec";
+  g.beginPath(); g.arc(cx, cy, R - 2, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 1.6;
+  g.strokeStyle = "rgba(255,252,240,0.9)";
+  g.beginPath(); g.arc(cx, cy, R - 11, 0, Math.PI * 2); g.stroke();
+
+  // tick marks like a compass rose
+  g.strokeStyle = "rgba(255,252,240,0.6)";
+  g.lineWidth = 1.4;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const r1 = R - 11, r2 = R - (i % 4 === 0 ? 22 : 16);
+    g.beginPath();
+    g.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    g.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+    g.stroke();
+  }
+
+  // initial
+  const initial = char.short.replace("The ", "")[0].toUpperCase();
+  g.fillStyle = "rgba(40,30,10,0.3)";
+  g.font = "700 96px Cinzel, Georgia, 'Times New Roman', serif";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(initial, cx + 3, cy + 12);
+  g.fillStyle = "#f6ecd2";
+  g.fillText(initial, cx, cy + 8);
+
+  // nameplate — warm cream ribbon with rounded ends
+  g.font = "600 25px Cinzel, Georgia, serif";
+  const label = char.short.toUpperCase();
+  const tw = g.measureText(label).width;
+  const py = 236, ph = 46, pr = 23;
+  const x0 = cx - tw / 2 - 18, x1 = cx + tw / 2 + 18;
+  g.beginPath();
+  g.moveTo(x0 + pr, py);
+  g.lineTo(x1 - pr, py);
+  g.arc(x1 - pr, py + ph / 2, pr, -Math.PI / 2, Math.PI / 2);
+  g.lineTo(x0 + pr, py + ph);
+  g.arc(x0 + pr, py + ph / 2, pr, Math.PI / 2, -Math.PI / 2);
+  g.closePath();
+  g.fillStyle = "rgba(253,248,236,0.95)";
+  g.fill();
+  g.strokeStyle = color; g.lineWidth = 2.5;
+  g.stroke();
+  g.fillStyle = "#43381f";
+  g.textBaseline = "middle";
+  g.fillText(label, cx, py + ph / 2 + 1);
+
+  const tex = new THREE.CanvasTexture(cv);
+  tex.minFilter = THREE.LinearFilter;
+  return tex;
+}
+
+function makeGlowTexture(hex, inner = 0.18) {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 128;
+  const g = cv.getContext("2d");
+  const gr = g.createRadialGradient(64, 64, 64 * inner, 64, 64, 64);
+  gr.addColorStop(0, hex + "cc");
+  gr.addColorStop(0.4, hex + "44");
+  gr.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(cv);
+}
+
+function makeSelectionRingTexture() {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 256;
+  const g = cv.getContext("2d");
+  g.strokeStyle = "#b8862b";
+  g.lineWidth = 7;
+  g.setLineDash([26, 16]);
+  g.beginPath(); g.arc(128, 128, 112, 0, Math.PI * 2); g.stroke();
+  g.setLineDash([]);
+  g.strokeStyle = "rgba(184,134,43,0.45)";
+  g.lineWidth = 2;
+  g.beginPath(); g.arc(128, 128, 122, 0, Math.PI * 2); g.stroke();
+  return new THREE.CanvasTexture(cv);
+}
+/* ------------------------------------------------------------------ */
+/* APP                                                                 */
+/* ------------------------------------------------------------------ */
+(function () {
+  "use strict";
+
+  var charMap = {};
+  CHARACTERS.forEach(function (c) { charMap[c.id] = c; });
+
+  var relationsOf = {};
+  EDGES.forEach(function (e) {
+    (relationsOf[e.a] = relationsOf[e.a] || []).push({ other: e.b, type: e.type, label: e.label });
+    (relationsOf[e.b] = relationsOf[e.b] || []).push({ other: e.a, type: e.type, label: e.label });
+  });
+
+  var GROUP_ORDER = ["ring", "hobbits", "wizards", "gondor", "rohan", "elves", "dwarves", "mordor", "wild"];
+
+  /* ---------------- THREE SCENE ---------------- */
+  var mount = document.getElementById("scene");
+  var positions = computePositions();
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color("#f2ead7");
+  scene.fog = new THREE.FogExp2(0xf2ead7, 0.0052);
+
+  var camera = new THREE.PerspectiveCamera(55, mount.clientWidth / mount.clientHeight, 0.1, 600);
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(mount.clientWidth, mount.clientHeight);
+  mount.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xfff4de, 0.95));
+  var ringLight = new THREE.PointLight(0xe8b54a, 1.4, 90);
+  ringLight.position.set(0, 2, 0);
+  scene.add(ringLight);
+  var sun = new THREE.DirectionalLight(0xffe9c0, 0.65);
+  sun.position.set(40, 60, 20);
+  scene.add(sun);
+
+  // drifting sepia motes
+  var motes;
+  (function () {
+    var N = 900, arr = new Float32Array(N * 3);
+    for (var i = 0; i < N; i++) {
+      var r = 150 + Math.random() * 180;
+      var t = Math.random() * Math.PI * 2;
+      var p = Math.acos(2 * Math.random() - 1);
+      arr[i * 3] = r * Math.sin(p) * Math.cos(t);
+      arr[i * 3 + 1] = r * Math.cos(p) * 0.7;
+      arr[i * 3 + 2] = r * Math.sin(p) * Math.sin(t);
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(arr, 3));
+    motes = new THREE.Points(geo, new THREE.PointsMaterial({
+      color: 0x9b7d4a, size: 0.8, sizeAttenuation: true, transparent: true, opacity: 0.3
+    }));
+    scene.add(motes);
+  })();
+
+  // The One Ring hub
+  var ringGroup = new THREE.Group();
+  var torus = new THREE.Mesh(
+    new THREE.TorusGeometry(3.4, 0.42, 32, 96),
+    new THREE.MeshStandardMaterial({
+      color: 0xd8a945, metalness: 0.95, roughness: 0.22,
+      emissive: 0x6b4a10, emissiveIntensity: 0.7
+    })
+  );
+  torus.rotation.x = Math.PI / 2.6;
+  torus.userData.charId = "ring";
+  ringGroup.add(torus);
+  var ringGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeGlowTexture("#e8b54a", 0.1), transparent: true, opacity: 0.9, depthWrite: false
+  }));
+  ringGlow.scale.set(16, 16, 1);
+  ringGroup.add(ringGlow);
+  scene.add(ringGroup);
+
+  // character sprites
+  var sprites = [], spriteById = {};
+  CHARACTERS.forEach(function (c) {
+    if (c.id === "ring") return;
+    var tex = drawPortrait(c, GROUPS[c.group].color);
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    var base = c.id === "sauron" ? 1.22 : 1;
+    sp.userData = { charId: c.id, baseScale: 7.4 * base, targetScale: 7.4 * base };
+    sp.scale.set(7.4 * base, 9.6 * base, 1);
+    sp.position.copy(positions[c.id]);
+    scene.add(sp);
+    sprites.push(sp);
+    spriteById[c.id] = sp;
+  });
+
+  // edges
+  var edgeLines = [];
+  EDGES.forEach(function (e) {
+    var pa = positions[e.a], pb = positions[e.b];
+    if (!pa || !pb) return;
+    var geo = new THREE.BufferGeometry().setFromPoints([pa, pb]);
+    var mat = new THREE.LineBasicMaterial({
+      color: new THREE.Color(EDGE_COLORS[e.type]), transparent: true, opacity: 0.38
+    });
+    var line = new THREE.Line(geo, mat);
+    line.userData = { a: e.a, b: e.b };
+    scene.add(line);
+    edgeLines.push(line);
+  });
+
+  // selection halo
+  var selRing = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeSelectionRingTexture(), transparent: true, depthWrite: false, opacity: 0
+  }));
+  selRing.scale.set(11, 11, 1);
+  scene.add(selRing);
+
+  /* ---------------- camera rig ---------------- */
+  var target = new THREE.Vector3(0, 2, 0);
+  var targetGoal = target.clone();
+  var startR = mount.clientWidth < 640 ? 84 : 62;
+  var sph = { theta: 0.9, phi: 1.18, radius: startR, radiusGoal: startR };
+  var autoSpin = true;
+
+  function applyCamera() {
+    sph.radius += (sph.radiusGoal - sph.radius) * 0.12;
+    target.lerp(targetGoal, 0.08);
+    var sp = Math.sin(sph.phi), cp = Math.cos(sph.phi);
+    camera.position.set(
+      target.x + sph.radius * sp * Math.cos(sph.theta),
+      target.y + sph.radius * cp,
+      target.z + sph.radius * sp * Math.sin(sph.theta)
+    );
+    camera.lookAt(target);
+  }
+  function focusOn(id) {
+    var p = id === "ring" ? new THREE.Vector3(0, 2, 0) : spriteById[id] && spriteById[id].position;
+    if (p) {
+      targetGoal.copy(p);
+      sph.radiusGoal = Math.min(sph.radiusGoal, 44);
+    }
+    autoSpin = false;
+  }
+  function resetCamera() {
+    targetGoal.set(0, 2, 0);
+    sph.radiusGoal = startR;
+    autoSpin = true;
+  }
+
+  /* ---------------- UI elements ---------------- */
+  var indexBtn = document.getElementById("indexBtn");
+  var indexNav = document.getElementById("index");
+  var indexGroups = document.getElementById("indexGroups");
+  var legendBtn = document.getElementById("legendBtn");
+  var legendBody = document.getElementById("legendBody");
+  var whisper = document.getElementById("whisper");
+  var panel = document.getElementById("panel");
+  var panelBar = document.getElementById("panelBar");
+  var panelContent = document.getElementById("panelContent");
+
+  var selectedId = null;
+
+  // build legend
+  Object.keys(EDGE_NAMES).forEach(function (k) {
+    var row = document.createElement("div");
+    row.className = "legend-row";
+    var sw = document.createElement("span");
+    sw.className = "legend-swatch";
+    sw.style.background = EDGE_COLORS[k];
+    var lb = document.createElement("span");
+    lb.className = "legend-label";
+    lb.textContent = EDGE_NAMES[k];
+    row.appendChild(sw); row.appendChild(lb);
+    legendBody.appendChild(row);
+  });
+  legendBtn.addEventListener("click", function () {
+    var open = legendBody.classList.toggle("hidden");
+    legendBtn.textContent = open ? "THE THREADS" : "HIDE THREADS";
+  });
+
+  // build index
+  GROUP_ORDER.forEach(function (gid) {
+    var block = document.createElement("div");
+    block.className = "group-block";
+    var title = document.createElement("p");
+    title.className = "group-title";
+    title.style.color = GROUPS[gid].color;
+    title.textContent = GROUPS[gid].name.toUpperCase();
+    block.appendChild(title);
+    var chips = document.createElement("div");
+    chips.className = "chips";
+    CHARACTERS.filter(function (c) { return c.group === gid; }).forEach(function (m) {
+      var b = document.createElement("button");
+      b.className = "chip";
+      b.dataset.id = m.id;
+      b.textContent = m.short;
+      b.addEventListener("click", function () {
+        select(m.id, true);
+        if (window.innerWidth < 640) toggleIndex(false);
+      });
+      chips.appendChild(b);
+    });
+    block.appendChild(chips);
+    indexGroups.appendChild(block);
+  });
+
+  function toggleIndex(force) {
+    var show = typeof force === "boolean" ? force : indexNav.classList.contains("hidden");
+    indexNav.classList.toggle("hidden", !show);
+    indexBtn.textContent = show ? "CLOSE" : "INDEX";
+  }
+  indexBtn.addEventListener("click", function () { toggleIndex(); });
+
+  function refreshIndexActive() {
+    indexGroups.querySelectorAll(".chip").forEach(function (b) {
+      b.classList.toggle("active", b.dataset.id === selectedId);
+    });
+  }
+
+  /* ---------------- panel rendering ---------------- */
+  function renderPanel(c) {
+    var color = GROUPS[c.group].color;
+    panelBar.style.background = color;
+    panelContent.innerHTML = "";
+
+    var head = document.createElement("div");
+    head.className = "panel-head";
+    var left = document.createElement("div");
+    var grp = document.createElement("p");
+    grp.className = "panel-group";
+    grp.style.color = color;
+    grp.textContent = GROUPS[c.group].name.toUpperCase();
+    var name = document.createElement("h2");
+    name.className = "panel-name";
+    name.textContent = c.name;
+    var title = document.createElement("p");
+    title.className = "panel-title";
+    title.textContent = c.title;
+    left.appendChild(grp); left.appendChild(name); left.appendChild(title);
+    var close = document.createElement("button");
+    close.className = "close-btn";
+    close.setAttribute("aria-label", "Close character details");
+    close.textContent = "\u2715";
+    close.addEventListener("click", function () { select(null); });
+    head.appendChild(left); head.appendChild(close);
+    panelContent.appendChild(head);
+
+    var bio = document.createElement("p");
+    bio.className = "panel-bio";
+    bio.textContent = c.bio;
+    panelContent.appendChild(bio);
+
+    var rels = relationsOf[c.id] || [];
+    if (rels.length) {
+      var wrap = document.createElement("div");
+      wrap.className = "threads";
+      var th = document.createElement("p");
+      th.className = "threads-title";
+      th.textContent = "THREADS OF THE TALE";
+      wrap.appendChild(th);
+      var ul = document.createElement("ul");
+      ul.className = "thread-list";
+      rels.forEach(function (r) {
+        var li = document.createElement("li");
+        var sw = document.createElement("span");
+        sw.className = "thread-swatch";
+        sw.style.background = EDGE_COLORS[r.type];
+        var tx = document.createElement("span");
+        tx.className = "thread-text";
+        var link = document.createElement("button");
+        link.className = "rel-link";
+        link.textContent = charMap[r.other].short;
+        link.addEventListener("click", function () { select(r.other, true); });
+        tx.appendChild(link);
+        tx.appendChild(document.createTextNode(" \u2014 " + r.label));
+        li.appendChild(sw); li.appendChild(tx);
+        ul.appendChild(li);
+      });
+      wrap.appendChild(ul);
+      panelContent.appendChild(wrap);
+    }
+  }
+
+  /* ---------------- selection ---------------- */
+  function select(id, forceSelect) {
+    if (id && id === selectedId && !forceSelect) id = null; // tap again to dismiss
+    selectedId = id;
+    if (id) {
+      var c = charMap[id];
+      var p = id === "ring" ? new THREE.Vector3(0, 0, 0) : spriteById[id].position;
+      selRing.position.copy(p);
+      selRing.material.opacity = id === "ring" ? 0 : 1;
+      edgeLines.forEach(function (line) {
+        var on = line.userData.a === id || line.userData.b === id;
+        line.material.opacity = on ? 0.95 : 0.1;
+      });
+      focusOn(id);
+      renderPanel(c);
+      panel.classList.remove("hidden");
+      whisper.classList.add("hidden");
+    } else {
+      selRing.material.opacity = 0;
+      edgeLines.forEach(function (line) { line.material.opacity = 0.38; });
+      panel.classList.add("hidden");
+      resetCamera();
+    }
+    refreshIndexActive();
+  }
+
+  /* ---------------- pointer interaction ---------------- */
+  var ray = new THREE.Raycaster();
+  var ndc = new THREE.Vector2();
+  var dragging = false, moved = 0, px = 0, py = 0, pinchDist = null;
+
+  function pick(clientX, clientY) {
+    var r = renderer.domElement.getBoundingClientRect();
+    ndc.x = ((clientX - r.left) / r.width) * 2 - 1;
+    ndc.y = -((clientY - r.top) / r.height) * 2 + 1;
+    ray.setFromCamera(ndc, camera);
+    var hits = ray.intersectObjects(sprites.concat([torus]), false);
+    return hits.length ? hits[0].object.userData.charId : null;
+  }
+
+  var el = renderer.domElement;
+  el.style.cursor = "grab";
+
+  el.addEventListener("mousedown", function (e) {
+    dragging = true; moved = 0; px = e.clientX; py = e.clientY; autoSpin = false;
+  });
+  window.addEventListener("mousemove", function (e) {
+    if (dragging) {
+      var dx = e.clientX - px, dy = e.clientY - py;
+      moved += Math.abs(dx) + Math.abs(dy);
+      sph.theta += dx * 0.005;
+      sph.phi = Math.min(2.6, Math.max(0.35, sph.phi - dy * 0.004));
+      px = e.clientX; py = e.clientY;
+    } else {
+      var id = pick(e.clientX, e.clientY);
+      el.style.cursor = id ? "pointer" : "grab";
+      sprites.forEach(function (sp) {
+        sp.userData.targetScale = sp.userData.charId === id
+          ? sp.userData.baseScale * 1.22 : sp.userData.baseScale;
+      });
+      if (id && !selectedId) {
+        whisper.textContent = charMap[id].short.toUpperCase();
+        whisper.classList.remove("hidden");
+      } else {
+        whisper.classList.add("hidden");
+      }
+    }
+  });
+  window.addEventListener("mouseup", function (e) {
+    if (dragging && moved < 6) select(pick(e.clientX, e.clientY));
+    dragging = false;
+  });
+  el.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    sph.radiusGoal = Math.min(140, Math.max(16, sph.radiusGoal + e.deltaY * 0.06));
+  }, { passive: false });
+
+  el.addEventListener("touchstart", function (e) {
+    autoSpin = false;
+    if (e.touches.length === 1) {
+      dragging = true; moved = 0;
+      px = e.touches[0].clientX; py = e.touches[0].clientY;
+    } else if (e.touches.length === 2) {
+      dragging = false;
+      pinchDist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+    }
+  }, { passive: true });
+  el.addEventListener("touchmove", function (e) {
+    e.preventDefault();
+    if (e.touches.length === 1 && dragging) {
+      var dx = e.touches[0].clientX - px, dy = e.touches[0].clientY - py;
+      moved += Math.abs(dx) + Math.abs(dy);
+      sph.theta += dx * 0.006;
+      sph.phi = Math.min(2.6, Math.max(0.35, sph.phi - dy * 0.005));
+      px = e.touches[0].clientX; py = e.touches[0].clientY;
+    } else if (e.touches.length === 2 && pinchDist != null) {
+      var d = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      sph.radiusGoal = Math.min(140, Math.max(16, sph.radiusGoal * (pinchDist / d)));
+      pinchDist = d;
+    }
+  }, { passive: false });
+  el.addEventListener("touchend", function (e) {
+    if (dragging && moved < 8 && e.changedTouches.length === 1) {
+      var t = e.changedTouches[0];
+      select(pick(t.clientX, t.clientY));
+    }
+    dragging = false; pinchDist = null;
+  });
+
+  window.addEventListener("resize", function () {
+    camera.aspect = mount.clientWidth / mount.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(mount.clientWidth, mount.clientHeight);
+  });
+
+  /* ---------------- render loop ---------------- */
+  var t = 0;
+  var prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function animate() {
+    requestAnimationFrame(animate);
+    t += 0.016;
+    if (autoSpin && !prefersReduced) sph.theta += 0.0011;
+    if (!prefersReduced) {
+      torus.rotation.z += 0.004;
+      torus.rotation.y += 0.002;
+    }
+    ringGlow.material.opacity = 0.75 + Math.sin(t * 1.6) * 0.18;
+    ringLight.intensity = 1.4 + Math.sin(t * 1.6) * 0.35;
+    sprites.forEach(function (sp) {
+      var s = sp.scale.x + (sp.userData.targetScale - sp.scale.x) * 0.18;
+      sp.scale.set(s, s * (9.6 / 7.4), 1);
+    });
+    if (selRing.material.opacity > 0) {
+      selRing.material.rotation += 0.012;
+      var pulse = 1 + Math.sin(t * 2.4) * 0.04;
+      selRing.scale.set(11 * pulse, 11 * pulse, 1);
+    }
+    motes.rotation.y += 0.00012;
+    applyCamera();
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+
+  </script>
+</body>
+</html>
